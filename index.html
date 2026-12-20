@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hopcroft–Karp 動畫</title>
+<meta name="claude:search" content="Hopcroft–Karp 二分圖最大匹配演算法的逐步動畫。左右兩排節點與連線，下方另有 BFS 分層圖，每一輪先以 BFS 為左點標上層數，再沿層找出多條增廣路並翻轉。下方顯示 BFS 佇列 q，每次取出一個左點處理，程式碼旁標出目前的 u 與 v。可以上一步、下一步、自動播放、拖動進度與換一張隨機圖，旁邊同步標示 C++ 與虛擬碼目前執行到哪一行。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mute:light-dark(#5b636b,#9aa7a8);--rule:light-dark(#d5d9de,#2c383a);--teal:light-dark(#0b5d63,#55c2b8);--tealbg:light-dark(#dcefee,#163a3b);--hot:light-dark(#d9480f,#ff8a4c);--panel:light-dark(#f4f6f7,#131d1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Libre Caslon Text",Georgia,"Noto Serif TC",serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:.6em 0 0;color:var(--mute);max-width:62ch}
+</style>
+<header class="band" style="padding-bottom:8px;padding-top:clamp(16px,2vw,28px)">
+  <div class="wrap">
+    <h1>Hopcroft–Karp 動畫</h1>
+    <p>每一輪先用 BFS 替左點標上層數，再沿著「層數 +1」的邊一次找出多條增廣路並翻轉，直到 BFS 碰不到未匹配的右點為止。</p>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(min-width:821px){
+  .main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-areas:"figs side" "figs code";grid-template-rows:auto 1fr}
+  .figs{grid-area:figs}aside{grid-area:side}.codebox{grid-area:code}
+}
+@media(min-width:1500px){
+  .wrap{max-width:none}
+  header .wrap{display:flex;align-items:baseline;gap:28px}
+  header h1{font-size:36px;flex:none}
+  header p{margin:0;max-width:none}
+  .main{grid-template-columns:auto minmax(0,1.25fr) minmax(0,1fr) minmax(280px,.8fr);grid-template-areas:"code g t side";grid-template-rows:auto;gap:32px}
+  .main .figs{display:contents}.fg{grid-area:g}.ft{grid-area:t}
+  #g,#t{max-height:calc(100vh - 230px)}
+  .main ol.code{max-height:calc(100vh - 140px);overflow-y:auto;font-size:13px;line-height:1.38}
+  section.band:has(.main){padding-bottom:16px}
+  .main .stat{gap:20px}
+}
+figure{margin:0}
+.figs{display:grid;gap:28px}
+.fh{font-size:22px;margin-bottom:10px}
+#t{width:100%;height:auto;display:block;background:var(--panel);border-radius:14px}
+#t text{font:600 14px Inter,system-ui,sans-serif;fill:var(--ink)}
+#t .e{stroke:var(--rule);stroke-width:2.5}
+#t .e.m{stroke:var(--teal);stroke-width:4}
+#t .e.p{stroke:var(--hot);stroke-width:6}
+#t circle{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+#t .n.mat circle{fill:var(--tealbg);stroke:var(--teal)}
+#t .n.dead{opacity:.32}
+#t .n.f circle{stroke:var(--hot);stroke-width:4}
+#t .hd{font:600 13px Inter,system-ui,sans-serif;fill:var(--mute)}
+#t .em{font:400 15px Inter,system-ui,sans-serif;fill:var(--mute)}
+#g{width:100%;height:auto;display:block;background:var(--panel);border-radius:14px}
+#g text{font:600 14px Inter,system-ui,sans-serif;fill:var(--ink)}
+#g .e{stroke:var(--rule);stroke-width:2}
+#g .e.bfs{stroke:var(--teal);stroke-width:2;stroke-dasharray:5 5;opacity:.75}
+#g .e.m{stroke:var(--teal);stroke-width:6;stroke-dasharray:none;opacity:1}
+#g .e.p{stroke:var(--hot);stroke-width:6;stroke-dasharray:none;opacity:1}
+#g circle{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+#g .n.mat circle{fill:var(--tealbg);stroke:var(--teal)}
+#g .n.reach circle{stroke:var(--teal);stroke-width:3}
+#g .n.dead{opacity:.32}
+#g .n.f circle{stroke:var(--hot);stroke-width:4}
+#g .d{font:600 13px Inter,system-ui,sans-serif;fill:var(--teal)}
+#g .side{font:600 13px Inter,system-ui,sans-serif;fill:var(--mute)}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 18px}
+.k{display:inline-flex;align-items:center;gap:6px}
+.k i{display:inline-block;width:26px;height:0;border-top:5px solid}
+aside{display:grid;gap:16px}
+.stat{display:flex;gap:28px;flex-wrap:wrap}
+.stat b{display:block;font:700 clamp(30px,4vw,40px)/1 "Libre Caslon Text",Georgia,serif;color:var(--teal)}
+.stat span{font-size:14px;color:var(--mute)}
+#msg{min-height:5.4em;margin:0;font-size:17px;border-left:4px solid var(--hot);padding:2px 0 2px 14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+input[type=range]{accent-color:var(--teal);height:44px}
+#seek{width:100%}
+
+.qbox{display:grid;gap:8px}
+.ql{font-size:14px;color:var(--mute)}
+.qrow{display:flex;flex-wrap:wrap;gap:6px;min-height:52px}
+.qc{min-width:52px;padding:5px 10px;border:1.5px solid var(--rule);border-radius:8px;text-align:center;font:600 15px/1.3 Inter,system-ui,sans-serif;background:var(--bg)}
+.qc small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.qc.done{opacity:.4}
+.qc.cur{border:3px solid var(--hot)}
+.qe{color:var(--mute);font-size:15px;align-self:center}
+ol.code{position:relative;margin:0;padding:12px 14px 12px 3.2em;background:var(--panel);border-radius:0 12px 12px 12px;font:14px/1.7 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--mute);overflow-x:auto}
+ol.code li{padding:0 6px;border-radius:6px;white-space:pre}
+ol.code li::marker{font-size:12px}
+ol.code li.on{background:var(--tealbg);color:var(--ink);font-weight:700}
+ol.code li.on::marker{color:var(--hot)}
+ol.code .kw{color:var(--teal)}
+ol.code .cm{font-style:italic;opacity:.8}
+ol.code .val{margin-left:1.2em;padding:0 6px;border-radius:5px;background:var(--hot);color:var(--bg);font-weight:700}
+.tabs{display:flex;gap:4px}
+.tabs button{min-height:36px;padding:0 14px;font-size:14px;border-radius:10px 10px 0 0;border-bottom:none;background:transparent;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--panel);color:var(--ink)}
+</style>
+<section class="band" style="padding-top:12px">
+  <div class="wrap main">
+    <div class="figs">
+    <figure class="fg">
+      <h2 class="fh">二分圖</h2>
+      <svg id="g" viewBox="0 0 520 470" role="img" aria-label="二分圖：左排 L1 到 L7，右排 R1 到 R7，以線條標出匹配、BFS 分層與目前的增廣路"></svg>
+      <figcaption>
+        <span class="k"><i style="border-color:var(--teal)"></i>匹配邊</span>
+        <span class="k"><i style="border-color:var(--hot)"></i>這一步找到的增廣路</span>
+        <span class="k"><i style="border-top:3px dashed var(--teal);opacity:.75"></i>BFS 走過的邊</span>
+        <span>左點旁標的是層數；淡掉的點這輪不再使用</span>
+      </figcaption>
+    </figure>
+    <figure class="ft">
+      <h2 class="fh">BFS 分層圖</h2>
+      <svg id="t" viewBox="0 0 520 300" role="img" aria-label="這一輪 BFS 的分層圖：每一欄是一層，左點和右點交替排列"></svg>
+      <figcaption>每一欄是一層：第 1 層左點 → 非匹配邊 → 右點 → 匹配邊 → 第 2 層左點 → …。DFS 只沿著這張圖從左往右走。</figcaption>
+    </figure>
+    </div>
+    <aside>
+      <div class="stat">
+        <div><b id="sPhase">0</b><span>第幾輪</span></div>
+        <div><b id="sMatch">0</b><span>目前匹配數</span></div>
+        <div><b id="sGot">0</b><span>這一輪擴充了幾條</span></div>
+      </div>
+      <p id="msg" aria-live="polite"></p>
+      <div class="qbox"><span class="ql">q（BFS 佇列；淡掉的已經 pop，橘框是目前的 u）</span><div id="queue" class="qrow"></div></div>
+      <div class="ctl">
+        <button id="prev" aria-label="上一步">上一步</button>
+        <button id="play" class="pri">播放</button>
+        <button id="next" aria-label="下一步">下一步</button>
+        <button id="reset">從頭</button>
+        <button id="shuffle">換一張圖</button>
+      </div>
+      <div class="ctl">
+        <label for="seek">進度 <span id="pos"></span></label>
+        <input id="seek" type="range" min="0" max="0" value="0">
+        <label for="speed">速度
+          <input id="speed" type="range" min="300" max="2400" step="100" value="1300" style="direction:rtl;width:140px">
+        </label>
+      </div>
+      </aside>
+    <div class="codebox">
+      <div class="tabs" role="tablist" aria-label="程式碼">
+        <button role="tab" id="tabCpp" aria-controls="cpp" aria-selected="true">C++</button>
+        <button role="tab" id="tabPseudo" aria-controls="code" aria-selected="false">虛擬碼</button>
+      </div>
+      <ol class="code" id="cpp" role="tabpanel" aria-labelledby="tabCpp"></ol>
+      <ol class="code" id="code" role="tabpanel" aria-labelledby="tabPseudo" hidden>
+        <li>while BFS 找得到增廣路：</li>
+        <li>  從所有未匹配左點同時 BFS，標層數 dist</li>
+        <li>  記下有沒有碰到未匹配的右點 succ</li>
+        <li>  for 每個未匹配左點 u：</li>
+        <li>    沿「dist + 1」的邊 DFS 找增廣路</li>
+        <li>    找到 → 翻轉路上的邊，匹配 +1</li>
+        <li>    找不到 → u 這輪不再使用</li>
+        <li>回傳匹配數（即最大匹配）</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);border-top:1px solid var(--rule);padding-top:24px}
+@media(max-width:820px){.notes{grid-template-columns:minmax(0,1fr)}}
+.notes h2{font-size:22px;margin-bottom:8px}
+.notes p{margin:0;color:var(--ink)}
+.notes .big{font:700 34px/1 "Libre Caslon Text",Georgia,serif;color:var(--teal);margin-bottom:6px}
+</style>
+<section class="band">
+  <div class="wrap notes">
+    <div>
+      <h2>為什麼要分層</h2>
+      <p>BFS 標出的層數讓 DFS 只沿「層數 +1」的邊往前走，不會繞回頭。走不通的點標成 -1，這輪不再進入，所以一輪就能從許多左點各找一條路。</p>
+    </div>
+    <div>
+      <h2>和標準版的差別</h2>
+      <p>標準 Hopcroft–Karp 只接受在最短那一層結束的增廣路，保證 O(E√V)。這份競程常見的寫法碰到任何未匹配的右點就接受：程式更短、結果一樣正確、實務上也很快，但 O(E√V) 的證明不能直接套用。</p>
+    </div>
+    <div>
+      <div class="big" id="cmp">–</div>
+      <h2>輪數對比 DFS 次數</h2>
+      <p id="cmpTxt">每一輪 BFS 之後可以一次擴充好幾條路；Kuhn 要從每個左點各做一次 DFS。</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const N = 7, M = 7;
+const $ = id => document.getElementById(id);
+const L = i => 'L' + (i + 1), R = i => 'R' + (i + 1);
+
+const CPP = [
+/* 0*/ 'bool bfs() {',
+/* 1*/ '  dist.assign(n1, -1);',
+/* 2*/ '  queue<int> q;',
+/* 3*/ '  for (int u = 0; u < n1; u++)',
+/* 4*/ '    if (ma[u] == -1) dist[u] = 0, q.push(u);',
+/* 5*/ '  bool succ = false;',
+/* 6*/ '  while (!q.empty()) {',
+/* 7*/ '    int u = q.front(); q.pop();',
+/* 8*/ '    for (int v : g[u]) {',
+/* 9*/ '      if (mb[v] == -1) succ = true;',
+/*10*/ '      else if (dist[mb[v]] == -1)',
+/*11*/ '        dist[mb[v]] = dist[u] + 1, q.push(mb[v]);',
+/*12*/ '    }',
+/*13*/ '  }',
+/*14*/ '  return succ;',
+/*15*/ '}',
+/*16*/ 'bool dfs(int u) {',
+/*17*/ '  for (int v : g[u])',
+/*18*/ '    if (mb[v] == -1 ||',
+/*19*/ '        (dist[mb[v]] == dist[u] + 1 && dfs(mb[v]))) {',
+/*20*/ '      ma[u] = v, mb[v] = u;',
+/*21*/ '      return true;',
+/*22*/ '    }',
+/*23*/ '  dist[u] = -1;  // 走不通，這輪不再使用',
+/*24*/ '  return false;',
+/*25*/ '}',
+/*26*/ 'int maxMatching() {',
+/*27*/ '  int res = 0;',
+/*28*/ '  while (bfs())',
+/*29*/ '    for (int u = 0; u < n1; u++)',
+/*30*/ '      if (ma[u] == -1 && dfs(u)) res++;',
+/*31*/ '  return res;',
+/*32*/ '}',
+];
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const hl = s => {
+  const i = s.indexOf('//');
+  const code = i < 0 ? s : s.slice(0, i), cm = i < 0 ? '' : s.slice(i);
+  return esc(code).replace(/\b(int|bool|for|while|if|else|return|vector|queue)\b/g, '<span class="kw">$1</span>')
+    + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+};
+const CPPH = CPP.map(s => s ? hl(s) : ' ');
+$('cpp').innerHTML = CPPH.map(h => `<li>${h}</li>`).join('');
+const tabs = [['tabCpp', 'cpp'], ['tabPseudo', 'code']];
+const pick = k => tabs.forEach(([t, p], i) => {$(t).setAttribute('aria-selected', i === k); $(p).hidden = i !== k; $(t).tabIndex = i === k ? 0 : -1});
+tabs.forEach(([t], i) => {
+  $(t).onclick = () => pick(i);
+  $(t).onkeydown = e => {if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){e.stopPropagation(); const j = 1 - i; pick(j); $(tabs[j][0]).focus()}};
+});
+pick(0);
+
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function makeGraph(seed){
+  const r = rng(seed), adj = [];
+  for (let u = 0; u < N; u++){
+    const k = 1 + Math.floor(r() * 3), s = new Set();
+    while (s.size < k) s.add(Math.floor(r() * M));
+    const a = [...s];
+    for (let i = a.length - 1; i > 0; i--){const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]}
+    adj.push(a);
+  }
+  return adj;
+}
+
+function run(adj){
+  const mL = Array(N).fill(-1), mR = Array(M).fill(-1);
+  let dist = Array(N).fill(-1), rLayer = Array(M).fill(-1), dead = Array(N).fill(false);
+  let bfsE = [], path = [], focus = [], got = 0, phase = 0, line = -1, cl = [], ann = {}, qArr = [], qHead = -1, vis = Array(N).fill(false);
+  const S = [];
+  const cnt = () => mL.filter(x => x !== -1).length;
+  const snap = text => S.push({mL:[...mL], mR:[...mR], dist:[...dist], rLayer:[...rLayer], dead:[...dead], bfsE:bfsE.map(e=>[...e]), path:[...path], focus:[...focus], got, phase, line, cl:[...cl], ann:{...ann}, text, m:cnt(), q:qArr.map(x=>({...x})), qh:qHead, vis:[...vis]});
+  snap('一開始沒有任何匹配。按「下一步」或「播放」開始。');
+  let rounds = 0;
+  while (true){
+    phase++;
+    dist = Array(N).fill(-1); rLayer = Array(M).fill(-1); dead = Array(N).fill(false);
+    bfsE = []; path = []; got = 0;
+    const free = [];
+    for (let u = 0; u < N; u++) if (mL[u] === -1){dist[u] = 0; free.push(u)}
+    if (!free.length){line = 0; cl = [14]; focus = []; snap('所有左點都已經匹配，不可能再有增廣路，演算法結束。'); break}
+    focus = free.map(L); line = 1; cl = [1, 3, 4];
+    qArr = free.map(u => ({u, d: 0})); qHead = -1; ann = {}; vis = Array(N).fill(false);
+    snap(`第 ${phase} 輪：把所有未匹配的左點 ${free.map(L).join('、')} 放進佇列，它們都是第 1 層。`);
+    let succ = false;
+    while (qHead + 1 < qArr.length){
+      qHead++;
+      const u = qArr[qHead].u, du = dist[u];
+      focus = [L(u)]; ann = {7: `u = ${L(u)}`};
+      vis[u] = true; cl = [7];
+      snap(`取出 ${L(u)}（第 ${du + 1} 層），依序檢查它的每一條非匹配邊。`);
+      for (const v of adj[u]){
+        if (mL[u] === v) continue;
+        if (rLayer[v] === -1) rLayer[v] = du;
+        if (rLayer[v] === du) bfsE.push([u, v]);
+        focus = [L(u), R(v)]; ann = {7: `u = ${L(u)}`, 8: `v = ${R(v)}`};
+        const w = mR[v];
+        if (w === -1){
+          cl = [9];
+          snap(succ
+            ? `${L(u)} → ${R(v)}：${R(v)} 也沒被匹配，succ 已經是 true。`
+            : `${L(u)} → ${R(v)}：${R(v)} 沒被匹配，表示有增廣路，succ = true。BFS 繼續把能到的點都標上層數。`);
+          succ = true;
+        } else if (dist[w] === -1){
+          cl = [10];
+          snap(`${L(u)} → ${R(v)}：${R(v)} 已經配給 ${L(w)}。`);
+          dist[w] = du + 1; qArr.push({u: w, d: du + 1}); bfsE.push([w, v]); vis[w] = true;
+          focus = [R(v), L(w)]; cl = [11];
+          snap(`沿匹配邊 ${R(v)} → ${L(w)}，把 ${L(w)} 放到佇列尾端，它是第 ${du + 2} 層。`);
+        } else {
+          cl = [10];
+          snap(`${L(u)} → ${R(v)}：${R(v)} 的配對 ${L(w)} 已經有層數，略過。`);
+        }
+      }
+    }
+    qHead = qArr.length; ann = {};
+    if (!succ){
+      line = 0; cl = [14]; focus = [];
+      snap('BFS 碰不到任何未匹配的右點：已經沒有增廣路，演算法結束。');
+      break;
+    }
+    line = 2; cl = [14]; focus = [];
+    snap('BFS 結束：有碰到未匹配的右點，表示還有增廣路。接著從每個未匹配的左點沿層數 +1 的邊 DFS。');
+    const stk = [];  // 目前的呼叫路徑：[u0, v1, u1, v2, u2, ...]
+    const calls = () => stk.filter((_, i) => i % 2 === 0).map(L);
+    const dfs = u => {
+      const at = () => {ann = {16: `u = ${L(u)}`}; focus = [L(u)]; path = [...stk, u]};
+      at(); line = 4; cl = [16];
+      snap(stk.length
+        ? `呼叫 dfs(${L(u)})。呼叫堆疊：${[...calls(), L(u)].join(' → ')}。`
+        : `從未匹配的左點 ${L(u)} 開始：呼叫 dfs(${L(u)})。`);
+      for (const v of adj[u]){
+        ann = {16: `u = ${L(u)}`, 17: `v = ${R(v)}`}; focus = [L(u), R(v)]; path = [...stk, u, v];
+        const w = mR[v];
+        if (w === -1){
+          cl = [17, 18];
+          snap(`${L(u)} → ${R(v)}：${R(v)} 沒被匹配，找到增廣路的終點！`);
+          return [u, v];
+        }
+        if (dist[w] === dist[u] + 1 && !dead[w]){
+          cl = [17, 19];
+          snap(`${L(u)} → ${R(v)}：${R(v)} 配給 ${L(w)}，${L(w)} 正好在下一層（第 ${dist[w] + 1} 層），遞迴呼叫 dfs(${L(w)})。`);
+          stk.push(u, v);
+          const r = dfs(w);
+          stk.pop(); stk.pop();
+          if (r) return [u, v, ...r];
+          at(); ann[17] = `v = ${R(v)}`; cl = [19];
+          snap(`dfs(${L(w)}) 回傳 false，回到 dfs(${L(u)})，繼續試下一個 v。`);
+        } else {
+          cl = [17, 19];
+          const why = w === u ? `${R(v)} 就是 ${L(u)} 目前的配對`
+            : dead[w] ? `${R(v)} 配給 ${L(w)}，但 ${L(w)} 已經標成走不通（dist = -1）`
+            : `${R(v)} 配給 ${L(w)}，但 ${L(w)} 在第 ${dist[w] + 1} 層，不是下一層`;
+          snap(`${L(u)} → ${R(v)}：${why}，略過。`);
+        }
+      }
+      dead[u] = true; at(); cl = [23, 24];
+      if (!stk.length) line = 6;
+      snap(`${L(u)} 的每個 v 都試過了，走不通：標成 dist[${L(u)}] = -1，回傳 false。` + (stk.length ? '' : `${L(u)} 這輪找不到增廣路。`));
+      return null;
+    };
+    for (const u of free){
+      line = 3; path = [];
+      const p = dfs(u);
+      if (p){
+        path = p; line = 5; cl = [20, 21];
+        const names = p.map((x, i) => i % 2 ? R(x) : L(x));
+        focus = names; ann = {16: `u = ${L(u)}`, 17: `v = ${R(p[1])}`};
+        snap(`找到增廣路：${names.join(' → ')}。沿著呼叫堆疊一路回傳 true，每一層都執行 ma[u] = v, mb[v] = u。`);
+        for (let i = 0; i < p.length; i += 2){mL[p[i]] = p[i + 1]; mR[p[i + 1]] = p[i]}
+        got++; cl = [30]; path = []; ann = {};
+        snap(`翻轉完成：原本的非匹配邊變成匹配邊，res++，匹配數變成 ${cnt()}。`);
+      }
+    }
+    rounds++;
+    line = 0; cl = [28]; ann = {}; focus = []; path = [];
+    snap(`第 ${phase} 輪結束：這一輪一次擴充了 ${got} 條路，匹配數 = ${cnt()}。`);
+  }
+  line = 7; cl = [31];
+  snap(`最大匹配 = ${cnt()}。共擴充了 ${rounds} 輪；Kuhn 要從 ${N} 個左點各做一次 DFS。`);
+  return {S, rounds, m: cnt()};
+}
+
+const seeds = [];
+for (let s = 1; s < 4000 && seeds.length < 40; s++){
+  const r = run(makeGraph(s));
+  if (r.rounds >= 3 && r.m >= 5) seeds.push(s);
+}
+
+let adj, S = [], at = 0, timer = null, si = 0;
+const svg = $('g'), ns = 'http://www.w3.org/2000/svg';
+const pos = (side, i) => ({x: side === 'L' ? 150 : 370, y: 50 + i * 62});
+
+function load(seed){
+  adj = makeGraph(seed);
+  const r = run(adj);
+  S = r.S; at = 0;
+  $('seek').max = S.length - 1;
+  $('cmp').textContent = `${r.rounds} 輪 vs ${N} 次`;
+  $('cmpTxt').textContent = `這張圖共擴充了 ${r.rounds} 輪，每輪 BFS 之後一次擴充好幾條路；Kuhn 要從 ${N} 個左點各做一次 DFS。`;
+  draw();
+}
+
+function drawTree(s){
+  const t = $('t');
+  const cols = [];
+  const put = (c, id) => {(cols[c] ||= []).push(id)};
+  for (let u = 0; u < N; u++) if (s.dist[u] >= 0 && s.vis[u]) put(2 * s.dist[u], L(u));
+  for (let v = 0; v < M; v++) if (s.rLayer[v] >= 0) put(2 * s.rLayer[v] + 1, R(v));
+  if (!cols.length){
+    t.setAttribute('viewBox', '0 0 520 120');
+    t.innerHTML = '<text class="em" x="260" y="66" text-anchor="middle">' + (s.q.length ? '佇列裡的點還沒取出，分層圖還是空的' : '這一輪還沒開始 BFS') + '</text>';
+    return;
+  }
+  const nc = cols.length, rows = Math.max(...cols.map(c => c ? c.length : 0));
+  const W = 520, H = 70 + rows * 58;
+  const xs = c => nc === 1 ? W / 2 : 50 + c * (W - 100) / (nc - 1);
+  const P = {};
+  cols.forEach((c, ci) => (c || []).forEach((id, i) => {P[id] = {x: xs(ci), y: 64 + i * 58 + (rows - c.length) * 29}}));
+  const pe = [];
+  for (let i = 0; i + 1 < s.path.length; i++) pe.push(i % 2 ? [s.path[i + 1], s.path[i]] : [s.path[i], s.path[i + 1]]);
+  let h = '';
+  cols.forEach((c, ci) => {h += `<text class="hd" x="${xs(ci)}" y="26" text-anchor="middle">${ci % 2 ? '右' : '左'}・第 ${(ci >> 1) + 1} 層</text>`});
+  for (const [u, v] of s.bfsE){
+    const a = P[L(u)], b = P[R(v)];
+    if (!a || !b) continue;
+    let c = 'e';
+    if (pe.some(e => e[0] === u && e[1] === v)) c += ' p';
+    else if (s.mL[u] === v) c += ' m';
+    h += `<line class="${c}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  }
+  for (const id in P){
+    const p = P[id], i = +id.slice(1) - 1;
+    let c = 'n';
+    if (id[0] === 'L' ? s.mL[i] !== -1 : s.mR[i] !== -1) c += ' mat';
+    if (id[0] === 'L' && s.dead[i]) c += ' dead';
+    if (s.focus.includes(id)) c += ' f';
+    h += `<g class="${c}"><circle cx="${p.x}" cy="${p.y}" r="20"/><text x="${p.x}" y="${p.y + 5}" text-anchor="middle">${id}</text></g>`;
+  }
+  t.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  t.innerHTML = h;
+}
+
+function draw(){
+  const s = S[at];
+  const has = (arr, u, v) => arr.some(e => e[0] === u && e[1] === v);
+  const pe = [];
+  for (let i = 0; i + 1 < s.path.length; i++) pe.push(i % 2 ? [s.path[i + 1], s.path[i]] : [s.path[i], s.path[i + 1]]);
+  let h = '';
+  h += `<text class="side" x="150" y="22" text-anchor="middle">左排</text><text class="side" x="370" y="22" text-anchor="middle">右排</text>`;
+  for (let u = 0; u < N; u++) for (const v of adj[u]){
+    const a = pos('L', u), b = pos('R', v);
+    let c = 'e';
+    if (has(pe, u, v)) c += ' p';
+    else if (s.mL[u] === v) c += ' m';
+    else if (has(s.bfsE, u, v)) c += ' bfs';
+    h += `<line class="${c}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  }
+  const node = (side, i) => {
+    const p = pos(side, i), id = side + (i + 1);
+    let c = 'n';
+    if (side === 'L'){ if (s.mL[i] !== -1) c += ' mat'; if (s.dead[i]) c += ' dead'; }
+    else { if (s.mR[i] !== -1) c += ' mat'; if (s.rLayer[i] !== -1) c += ' reach'; }
+    if (s.focus.includes(id)) c += ' f';
+    let t = `<g class="${c}"><circle cx="${p.x}" cy="${p.y}" r="21"/><text x="${p.x}" y="${p.y + 5}" text-anchor="middle">${id}</text>`;
+    if (side === 'L' && s.dist[i] >= 0) t += `<text class="d" x="${p.x - 34}" y="${p.y + 5}" text-anchor="end">第 ${s.dist[i] + 1} 層</text>`;
+    if (side === 'R' && s.rLayer[i] >= 0) t += `<text class="d" x="${p.x + 34}" y="${p.y + 5}">第 ${s.rLayer[i] + 1} 層到達</text>`;
+    return t + '</g>';
+  };
+  for (let i = 0; i < N; i++) h += node('L', i);
+  for (let i = 0; i < M; i++) h += node('R', i);
+  svg.innerHTML = h;
+  drawTree(s);
+  $('queue').innerHTML = s.q.length ? s.q.map((x, i) => `<span class="qc${i < s.qh ? ' done' : i === s.qh ? ' cur' : ''}">L${x.u + 1}<small>第 ${x.d + 1} 層</small></span>`).join('') : '<span class="qe">空</span>';
+  $('msg').textContent = s.text;
+  $('sPhase').textContent = s.phase;
+  $('sMatch').textContent = s.m;
+  $('sGot').textContent = s.got;
+  [...$('code').children].forEach((li, i) => li.classList.toggle('on', i === s.line));
+  [...$('cpp').children].forEach((li, i) => {
+    li.innerHTML = CPPH[i] + (s.ann[i] ? `<span class="val">${s.ann[i]}</span>` : '');
+    li.classList.toggle('on', s.cl.includes(i));
+  });
+  for (const ol of [$('cpp'), $('code')]){
+    const on = ol.querySelector('.on');
+    if (!on || ol.hidden) continue;
+    const top = on.offsetTop, bot = ol.querySelectorAll('.on')[ol.querySelectorAll('.on').length - 1];
+    const end = bot.offsetTop + bot.offsetHeight;
+    if (top < ol.scrollTop || end > ol.scrollTop + ol.clientHeight) ol.scrollTop = top - ol.clientHeight / 3;
+  }
+  $('seek').value = at;
+  $('pos').textContent = `${at + 1} / ${S.length}`;
+  $('prev').disabled = at === 0;
+  $('next').disabled = at === S.length - 1;
+}
+
+function go(i){at = Math.max(0, Math.min(S.length - 1, i)); draw(); if (at === S.length - 1) stop();}
+function stop(){clearInterval(timer); timer = null; $('play').textContent = '播放';}
+function play(){
+  if (timer){stop(); return}
+  if (at === S.length - 1) at = 0;
+  $('play').textContent = '暫停';
+  timer = setInterval(() => go(at + 1), +$('speed').value);
+}
+
+$('prev').onclick = () => {stop(); go(at - 1)};
+$('next').onclick = () => {stop(); go(at + 1)};
+$('play').onclick = play;
+$('reset').onclick = () => {stop(); go(0)};
+$('shuffle').onclick = () => {stop(); si = (si + 1) % seeds.length; load(seeds[si])};
+$('seek').oninput = e => {stop(); go(+e.target.value)};
+$('speed').oninput = () => {if (timer){stop(); play()}};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight'){stop(); go(at + 1)}
+  else if (e.key === 'ArrowLeft'){stop(); go(at - 1)}
+  else if (e.key === ' '){e.preventDefault(); play()}
+});
+
+load(seeds[0] ?? 1);
+}
+</script>
+</body>
+</html>
